@@ -41,12 +41,12 @@ app = FastAPI(
     version=settings.app_version,
     description=(
         "API REST para resolução do **Problema de Corte Unidimensional** (1D Cutting Stock Problem) "
-        "usando Google OR-Tools com a formulação de Kantorovich.\n\n"
+        "usando geração de colunas (Gilmore-Gomory) com Google OR-Tools.\n\n"
         "## Autenticação\n"
         "Todos os endpoints protegidos requerem o cabeçalho `X-API-Key` com a chave correta.\n\n"
         "## Confiabilidade\n"
         "O parâmetro `time_limit` (1–120s, padrão 60s) garante que o solver sempre retorne "
-        "dentro do tempo especificado, mesmo que com uma solução `FEASIBLE` em vez de `OPTIMAL`."
+        "perto do tempo especificado, mesmo que com uma solução `FEASIBLE` em vez de `OPTIMAL`."
     ),
     contact={
         "name": "Laboratório de Otimização — UFC Ciências de Dados",
@@ -148,15 +148,20 @@ async def health_check() -> HealthResponse:
         },
     },
 )
-async def otimizar(
+def otimizar(
     request: OptimizationRequest,
     _api_key: str = Depends(verify_api_key),
 ) -> OptimizationResponse:
     """
     Resolve o problema de corte unidimensional via OR-Tools.
+
+    A função é síncrona de propósito: o FastAPI a executa em outra thread, e o
+    `/health` continua respondendo enquanto o solver trabalha.
     """
-    # Determina o time_limit efetivo
-    time_limit = request.time_limit if request.time_limit is not None else settings.solver_default_time_limit
+    time_limit = min(
+        request.time_limit or settings.solver_default_time_limit,
+        settings.solver_max_time_limit,
+    )
 
     logger.info(
         "Nova requisição de otimização: comprimento_padrao=%d, n_itens=%d, time_limit=%ds",
