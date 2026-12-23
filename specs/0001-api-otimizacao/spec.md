@@ -14,7 +14,7 @@ alwaysApply: true
 
 O sistema expõe uma API REST que, dado um comprimento padrão de barra e uma lista de itens
 com seus comprimentos e quantidades, resolve o Problema de Corte Unidimensional usando
-Google OR-Tools (formulação de Kantorovich) e retorna o plano de corte ótimo (ou melhor
+Google OR-Tools (geração de colunas) e retorna o plano de corte ótimo (ou melhor
 factível), minimizando o número de barras utilizadas.
 
 ## Critérios de aceite
@@ -79,6 +79,11 @@ factível), minimizando o número de barras utilizadas.
 - **Quando** a API retorna a resposta de erro
 - **Então** o corpo da resposta NÃO expõe stack trace completo da aplicação (apenas mensagem genérica)
 
+### AC-13: Status honesto
+- **Dado** um payload válido de qualquer tamanho aceito
+- **Quando** o solver termina, com ou sem prova
+- **Então** `status_solver="OPTIMAL"` só aparece se `barras_utilizadas == limite_inferior`. Nos outros casos o status é `FEASIBLE`, e o plano atende à demanda
+
 ## Matriz de decisão — Cenários de autenticação
 
 | X-API-Key presente | Valor correto | Resultado esperado         | AC    |
@@ -94,7 +99,10 @@ factível), minimizando o número de barras utilizadas.
 - `time_limit=0` → `422` (deve ser > 0)
 - `time_limit=120` → válido (limite máximo aceito)
 - `time_limit=121` → `422` (excede máximo)
-- Solver retorna `INFEASIBLE` → `200 OK` com `status_solver="INFEASIBLE"` e plano vazio
+- Todo payload válido tem solução. A API nunca retorna `INFEASIBLE`
+- `id` de item repetido → `422`
+- Mais de 100 itens, ou mais de 5.000 peças no total → `422`
+- `comprimento_padrao` acima de 1.000.000 mm → `422`
 - Solver excede o tempo → `200 OK` com `status_solver="FEASIBLE"` e melhor solução parcial
 
 ## Fora de escopo
@@ -115,4 +123,5 @@ factível), minimizando o número de barras utilizadas.
 - ADRs relacionados:
   - [ADR-0002: API Key como mecanismo de autenticação](../../docs/architecture/adr/0002-api-key-auth.md)
   - [ADR-0003: OR-Tools com formulação de Kantorovich](../../docs/architecture/adr/0003-ortools-kantorovich.md)
+  - [ADR-0005: Geração de colunas](../../docs/architecture/adr/0005-geracao-de-colunas.md)
   - [ADR-0004: Render como plataforma de deploy](../../docs/architecture/adr/0004-render-deploy.md)

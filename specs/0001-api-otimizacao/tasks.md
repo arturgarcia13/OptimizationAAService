@@ -23,6 +23,7 @@ alwaysApply: false
 | 9  | `.env.example`, `.gitignore`, `api_requests.http`               | AC-12 (segredos fora do git)| —          | `git status` (verificar que .env não aparece)         | done   |
 | 10 | `render.yaml` e ajustes para deploy                             | AC-11 (URL pública)         | 6          | Deploy manual no Render                               | done   |
 | 11 | README.md — URL pública, formulação, instalação                 | Rubrica 1.0                 | 10         | Revisão manual                                        | done   |
+| 12 | `src/solver.py` — geração de colunas e limite inferior (ADR-0005) | AC-2, AC-8, AC-9, AC-13    | 4          | `pytest tests/test_geracao_colunas.py -v`             | done   |
 
 ## Plano de teste
 
@@ -52,7 +53,7 @@ alwaysApply: false
 
 - [x] Todos os AC verdes pelo gate executável (`pytest tests/ -v`)
 - [x] Nenhum `SPEC_DEVIATION` pendente
-- [x] ADRs registrados: 0002, 0003, 0004
+- [x] ADRs registrados: 0002, 0003, 0004, 0005
 - [x] Glossário atualizado em `docs/glossary.md`
 - [x] Spec reflete o que foi construído
 - [x] `docs/STATE.md` atualizado

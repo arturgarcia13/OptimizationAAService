@@ -7,7 +7,7 @@ alwaysApply: false
 # ADR-0003: OR-Tools com formulação de Kantorovich para o solver de corte unidimensional
 
 **Data:** 2026-07-06
-**Status:** Aceito
+**Status:** Substituído pela [ADR-0005](0005-geracao-de-colunas.md)
 **Autores:** Equipe do projeto
 
 ## Contexto

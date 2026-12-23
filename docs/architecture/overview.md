@@ -22,7 +22,7 @@ alwaysApply: false
 | Servidor ASGI    | uvicorn           | 0.32.x  |
 | Testes           | pytest + cov      | 8.3.x   |
 
-- Decisão solver: [ADR-0003](adr/0003-ortools-kantorovich.md)
+- Decisão solver: [ADR-0005](adr/0005-geracao-de-colunas.md), que substitui a [ADR-0003](adr/0003-ortools-kantorovich.md)
 - Stack definido em: [design.md](../../specs/0001-api-otimizacao/design.md#1-tech-stack)
 
 ## 2. Arquitetura base
