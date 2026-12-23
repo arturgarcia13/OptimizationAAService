@@ -100,9 +100,9 @@ sequenceDiagram
     S-->>A: OptimizationRequest validado
 
     A->>SO: resolver_corte(comprimento_padrao, itens, time_limit)
-    SO->>SO: CpModel() + variáveis y[j], x[i][j]
-    SO->>SO: restrições + objetivo + CpSolver.solve(time_limit)
-    SO-->>A: OptimizationResponse (OPTIMAL/FEASIBLE/INFEASIBLE)
+    SO->>SO: heurística FFD + geração de colunas
+    SO->>SO: CP-SAT escolhe os padrões até o time_limit
+    SO-->>A: OptimizationResponse (OPTIMAL/FEASIBLE)
 
     A-->>C: 200 OK + OptimizationResponse (JSON)
 ```

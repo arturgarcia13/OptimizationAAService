@@ -44,13 +44,13 @@ cp .env.example .env   # edite API_KEY
 ## Resultado esperado (linha de base atual)
 
 ```
-34 passed in ~12s
+46 passed in ~7s
 Coverage: 97% (acima do mínimo de 80% exigido)
 ```
 
 ## Convenções
 
-- **Pirâmide:** 16 unitários (schemas + solver puro) + 18 de integração (endpoints FastAPI)
+- **Pirâmide:** testes unitários (`test_solver.py`, `test_geracao_colunas.py`) e de integração (`test_api.py`)
 - **Rastreabilidade:** cada teste mapeia para um `AC-N` da `specs/0001-api-otimizacao/spec.md`
 - **Nomenclatura:** `test_<ac_descricao>` ou classes `TestAC1_*` / `TestSolverOtimizacaoBasica`
 - **Domínio isolado:** `test_solver.py` não usa HTTP — testa o modelo e os schemas diretamente
@@ -82,20 +82,9 @@ Uma **feature** só está pronta quando:
 | AC-10 | time_limit > 120 → 422                     | test_api.py, test_solver.py | `test_time_limit_acima_*`                  |
 | AC-11 | GET /docs retorna 200 (Swagger)            | test_api.py        | `TestHealthEndpoint::test_swagger_docs_acessivel`     |
 | AC-12 | sem traceback em erros                     | test_api.py        | `TestAutenticacao::test_403_sem_traceback_exposto`    |
+| AC-13 | OPTIMAL só com prova                       | test_geracao_colunas.py | `test_mesmo_resultado_do_modelo_exato`, `test_sem_tempo_*` |
 
-## O que a CI deveria executar
+## O que a CI executa
 
-```yaml
-# Ordem sugerida para pipeline CI (ex: GitHub Actions)
-jobs:
-  test:
-    steps:
-      - name: Instalar dependências
-        run: pip install -r requirements.txt
-      - name: Unitários + integração
-        run: python -m pytest tests/ -v --tb=short
-      - name: Cobertura (gate ≥ 80%)
-        run: python -m pytest --cov=src --cov-report=term-missing --cov-fail-under=80
-      - name: Lint (opcional)
-        run: ruff check src/ tests/ || true
-```
+O workflow `.github/workflows/testes.yml` roda lint, testes e cobertura mínima de 80%.
+O workflow `esteira.yml` valida a documentação e as specs.

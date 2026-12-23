@@ -21,7 +21,7 @@ com o time. Não invente sinônimos.
 | Padrão de corte         | `itens_cortados`              | Lista de itens (e quantidades) extraídos de uma barra específica          |
 | Desperdício             | `sobra`                       | Comprimento remanescente não utilizado após os cortes em uma barra        |
 | Desperdício total       | `desperdicio_total_mm`        | Soma das sobras de todas as barras utilizadas                             |
-| Status do solver        | `status_solver`               | Resultado do processo de otimização: OPTIMAL, FEASIBLE ou INFEASIBLE      |
+| Status do solver        | `status_solver`               | Resultado do processo de otimização: OPTIMAL ou FEASIBLE      |
 | Tempo limite            | `time_limit`                  | Tempo máximo (segundos) para o solver buscar a solução                   |
 | Tempo de execução       | `tempo_execucao_segundos`     | Tempo real gasto pelo solver para encontrar a solução                    |
 
@@ -37,7 +37,7 @@ OptimizationRequest
 └── time_limit: Optional[int] (1 ≤ t ≤ 120, default=60)
 
 OptimizationResult
-├── status_solver: str       ("OPTIMAL" | "FEASIBLE" | "INFEASIBLE")
+├── status_solver: str       ("OPTIMAL" | "FEASIBLE")
 ├── tempo_execucao_segundos: float
 ├── barras_utilizadas: int
 ├── desperdicio_total_mm: int

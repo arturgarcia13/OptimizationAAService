@@ -7,9 +7,14 @@ Todos os campos usam a linguagem ubíqua definida em specs/0001-api-otimizacao/d
 
 from __future__ import annotations
 
-from typing import List, Optional
+from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
+
+# Limites de tamanho: impedem que uma única requisição esgote a memória do servidor.
+MAX_COMPRIMENTO_MM = 1_000_000
+MAX_TIPOS_DE_ITEM = 100
+MAX_PECAS = 5_000
 
 
 # ---------------------------------------------------------------------------
@@ -49,15 +54,17 @@ class OptimizationRequest(BaseModel):
     comprimento_padrao: int = Field(
         ...,
         gt=0,
+        le=MAX_COMPRIMENTO_MM,
         description=(
             "Comprimento útil de cada barra padrão em estoque (em milímetros). "
             "Deve ser estritamente positivo."
         ),
         examples=[3000],
     )
-    itens: List[Item] = Field(
+    itens: list[Item] = Field(
         ...,
         min_length=1,
+        max_length=MAX_TIPOS_DE_ITEM,
         description="Lista de itens de demanda a serem cortados. Deve ter pelo menos 1 item.",
         examples=[
             [
@@ -67,7 +74,7 @@ class OptimizationRequest(BaseModel):
             ]
         ],
     )
-    time_limit: Optional[int] = Field(
+    time_limit: int | None = Field(
         default=None,
         ge=1,
         le=120,
@@ -79,7 +86,7 @@ class OptimizationRequest(BaseModel):
     )
 
     @model_validator(mode="after")
-    def validar_comprimentos_dos_itens(self) -> "OptimizationRequest":
+    def validar_comprimentos_dos_itens(self) -> OptimizationRequest:
         """
         Garante que nenhum item tenha comprimento maior que o comprimento padrão.
         """
@@ -90,6 +97,23 @@ class OptimizationRequest(BaseModel):
                     f"que excede o comprimento padrão da barra ({self.comprimento_padrao} mm). "
                     "Nenhum item pode ser maior que a barra padrão."
                 )
+        return self
+
+    @model_validator(mode="after")
+    def validar_ids_e_total_de_pecas(self) -> OptimizationRequest:
+        """
+        Garante IDs únicos e um total de peças que o servidor consegue processar.
+        """
+        ids = [item.id for item in self.itens]
+        repetidos = sorted({id_ for id_ in ids if ids.count(id_) > 1})
+        if repetidos:
+            raise ValueError(f"IDs de item repetidos: {', '.join(repetidos)}.")
+
+        total = sum(item.quantidade for item in self.itens)
+        if total > MAX_PECAS:
+            raise ValueError(
+                f"A soma das quantidades é {total}. O máximo por requisição é {MAX_PECAS}."
+            )
         return self
 
 
@@ -109,7 +133,7 @@ class BarraCorte(BaseModel):
     """Especificação de corte de uma única barra padrão."""
 
     barra_id: int = Field(..., description="Identificador sequencial da barra (começa em 1)")
-    itens_cortados: List[ItemCortado] = Field(
+    itens_cortados: list[ItemCortado] = Field(
         ..., description="Lista de itens e quantidades extraídas desta barra"
     )
     comprimento_utilizado: int = Field(
@@ -125,9 +149,12 @@ class OptimizationResponse(BaseModel):
     Resposta da rota POST /otimizar contendo o plano de corte.
     """
 
-    status_solver: str = Field(
+    status_solver: Literal["OPTIMAL", "FEASIBLE"] = Field(
         ...,
-        description="Resultado do processo de otimização: OPTIMAL, FEASIBLE ou INFEASIBLE",
+        description=(
+            "OPTIMAL: o plano usa o menor número possível de barras, com prova. "
+            "FEASIBLE: o plano é válido, mas o tempo acabou antes da prova."
+        ),
         examples=["OPTIMAL"],
     )
     tempo_execucao_segundos: float = Field(
@@ -140,12 +167,20 @@ class OptimizationResponse(BaseModel):
         description="Número total de barras padrão utilizadas no plano de corte",
         examples=[4],
     )
+    limite_inferior: int = Field(
+        ...,
+        description=(
+            "Nenhum plano usa menos barras do que este valor. "
+            "Se for igual a barras_utilizadas, o plano é ótimo."
+        ),
+        examples=[4],
+    )
     desperdicio_total_mm: int = Field(
         ...,
         description="Soma das sobras de todas as barras utilizadas (em mm)",
         examples=[3100],
     )
-    plano_corte: List[BarraCorte] = Field(
+    plano_corte: list[BarraCorte] = Field(
         ...,
         description="Especificação detalhada dos cortes para cada barra utilizada",
     )

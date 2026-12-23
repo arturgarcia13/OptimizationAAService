@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 # Garante que a variável de ambiente API_KEY esteja disponível antes de importar a app
 os.environ.setdefault("API_KEY", "test-api-key-segura-12345")
 
-from src.api import app  # noqa: E402 — importação após setenv é intencional
+from src.api import app
 
 # ---------------------------------------------------------------------------
 # Fixtures

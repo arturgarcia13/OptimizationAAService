@@ -20,10 +20,10 @@ alwaysApply: false
 | `itens_cortados`                   | Lista de itens (e quantidades) extraídos de uma barra específica                    | itens do pedido                          | Otimização de Corte    |
 | `sobra`                            | Comprimento remanescente não utilizado após os cortes em uma barra (mm)             | refugo, peça                             | Otimização de Corte    |
 | `desperdicio_total_mm`             | Soma das sobras de todas as barras utilizadas (mm)                                  | custo de material                        | Otimização de Corte    |
-| `status_solver`                    | Resultado do processo de otimização: `OPTIMAL`, `FEASIBLE` ou `INFEASIBLE`         | status HTTP                              | Otimização de Corte    |
+| `status_solver`                    | Resultado do processo de otimização: `OPTIMAL` ou `FEASIBLE`         | status HTTP                              | Otimização de Corte    |
 | `OPTIMAL`                          | Solver encontrou a solução matematicamente ótima dentro do time_limit               | melhor encontrado (FEASIBLE)             | Otimização de Corte    |
 | `FEASIBLE`                         | Solver encontrou uma solução válida mas possivelmente não ótima (esgotou time_limit)| solução sem garantia de qualidade        | Otimização de Corte    |
-| `INFEASIBLE`                       | Solver provou que não existe solução para o problema dado (impossível)              | timeout, erro                            | Otimização de Corte    |
+| `limite_inferior`                  | Número de barras abaixo do qual não existe plano. Igual a `barras_utilizadas` prova o ótimo | barras utilizadas | Otimização de Corte    |
 | `time_limit`                       | Tempo máximo em segundos que o solver pode usar antes de retornar (1–120s, padrão 60s) | timeout HTTP da requisição           | Otimização de Corte    |
 | `tempo_execucao_segundos`          | Tempo real medido pelo solver para encontrar a solução (float, em segundos)         | time_limit (máximo configurado)          | Otimização de Corte    |
 | `barras_utilizadas`                | Número total de barras padrão que aparecem no plano de corte                        | barras disponíveis em estoque            | Otimização de Corte    |
@@ -32,6 +32,8 @@ alwaysApply: false
 | `API Key`                          | Token estático compartilhado enviado no cabeçalho `X-API-Key` para autenticar       | JWT, OAuth token, session cookie         | Segurança              |
 | `X-API-Key`                        | Nome do cabeçalho HTTP que carrega a API Key                                        | Authorization (Bearer)                   | Segurança              |
 | Formulação de Kantorovich          | Modelo MIP com variáveis binárias *yⱼ* (barra usada) e inteiras *xᵢⱼ* (quantidade do item *i* na barra *j*) | column generation (Gilmore-Gomory) | Solver / Matemática |
+| Padrão de corte                    | Combinação de peças que cabe em uma barra | plano de corte | Solver / Matemática |
+| Geração de colunas                 | Método de Gilmore-Gomory: cria padrões de corte sob demanda, guiado pelos valores duais do LP | formulação de Kantorovich | Solver / Matemática |
 | CP-SAT                             | Constraint Programming + SAT: engine do OR-Tools usado como solver                  | LP, Gurobi, CPLEX                        | Solver / Matemática    |
 | Upper bound N                      | Limite superior do número de barras = Σdᵢ (pior caso: uma barra por unidade)      | número ótimo de barras                   | Solver / Matemática    |
 | cold start                         | Atraso (~30s) ao acordar uma instância do Render após inatividade                   | lentidão do solver                       | Operacional / Infra    |

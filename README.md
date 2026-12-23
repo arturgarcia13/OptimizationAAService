@@ -1,158 +1,100 @@
 ---
 name: README
-description: Manual de instalação, formulação e uso da API. 
+description: Apresentação, resultados, instalação e uso da API de corte unidimensional.
 alwaysApply: false
 ---
 
-# API de Otimização — Corte Unidimensional (1D Cutting Stock Problem)
+# API de Otimização de Corte Unidimensional
 
-> **🌐 URL Pública:** `https://optimization-aa-service.onrender.com`
->
-> **Swagger UI (interativo):** [`https://optimization-aa-service.onrender.com/docs`](https://optimization-aa-service.onrender.com/docs)
->
-> ⚠️ **Nota (cold start):** o free tier do Render "adormece" após 15 min de inatividade.
-> O primeiro request pode levar ~30s. Aguarde e tente novamente se receber timeout.
+[![testes](https://github.com/arturgarcia13/OptimizationAAService/actions/workflows/testes.yml/badge.svg)](https://github.com/arturgarcia13/OptimizationAAService/actions/workflows/testes.yml)
 
----
+API REST que calcula como cortar barras de aço, madeira ou alumínio com o menor número de
+barras possível. A resposta diz se o plano é **ótimo com prova matemática**.
 
-Projeto Final da Disciplina **Laboratório de Otimização — Ciências de Dados**
-Universidade Federal do Ceará — 2026.1
+**Swagger:** [optimization-aa-service.onrender.com/docs](https://optimization-aa-service.onrender.com/docs)
+(o plano gratuito do Render hiberna, e a primeira chamada pode levar cerca de 30 s)
 
----
+![Plano de corte com 12 peças em 4 barras](docs/img/plano-de-corte.png)
 
-## 🎯 O Problema
+*In English: a REST API that solves the 1D cutting stock problem with column generation
+(Gilmore-Gomory), FastAPI and Google OR-Tools, and reports a proven lower bound.*
 
-O **Problema de Corte Unidimensional** (*1D Cutting Stock Problem*) é um clássico de
-Pesquisa Operacional aplicado em indústrias que cortam materiais lineares (aço, madeira,
-vidro, cabos). O objetivo é determinar como cortar barras padrão de comprimento *L* para
-satisfazer a demanda de itens menores *lᵢ* com quantidade *dᵢ*, **minimizando o número
-total de barras usadas** (equivalente a minimizar o desperdício).
+## O problema
 
-### Formulação Matemática (Kantorovich)
+Uma empresa tem barras de comprimento fixo e um pedido de peças menores. Cada barra a mais é
+material perdido. O número de combinações cresce rápido, e testar todas não é viável.
 
-**Conjuntos:**
-- *i ∈ {1,…,m}*: índice dos itens de demanda
-- *j ∈ {1,…,N}*: índice das barras (N = Σdᵢ — upper bound)
+## Resultados
 
-**Parâmetros:**
-- *L*: comprimento útil da barra padrão (mm)
-- *lᵢ*: comprimento do item *i* (mm)
-- *dᵢ*: demanda do item *i* (unidades)
+A primeira versão usava a formulação de Kantorovich. A versão atual usa geração de colunas.
+O benchmark compara as duas em 15 instâncias aleatórias, com 10 s para cada uma:
 
-**Variáveis de decisão:**
-- *yⱼ ∈ {0,1}*: 1 se a barra *j* é utilizada
-- *xᵢⱼ ∈ ℤ≥₀*: quantidade do item *i* cortada na barra *j*
+| Peças | Ótimo provado: Kantorovich | Ótimo provado: geração de colunas | Pior tempo da versão atual |
+|------:|:---:|:---:|---:|
+| 20  | 3 de 3 | 3 de 3 | < 0,01 s |
+| 50  | 2 de 3 | 3 de 3 | 0,03 s |
+| 100 | 1 de 3 | 3 de 3 | 0,03 s |
+| 200 | 0 de 3 | 3 de 3 | 0,06 s |
+| 400 | 0 de 3 (nenhum plano encontrado) | 3 de 3 | 0,11 s |
 
-**Modelo:**
+Os tempos são de uma máquina com 2 núcleos. Os dados estão em
+[`benchmarks/resultados.csv`](benchmarks/resultados.csv). Para repetir:
+`python -m benchmarks.executar`.
+
+## Como funciona
+
+```mermaid
+flowchart LR
+    A["Pedido"] --> B["Heurística FFD"]
+    B --> C["Geração de colunas"]
+    C --> D["Modelo inteiro CP-SAT"]
+    D --> E{"Barras = limite inferior?"}
+    E -->|sim| F["OPTIMAL"]
+    E -->|não| G["Enumeração de padrões"]
+    G --> H["OPTIMAL ou FEASIBLE"]
+```
+
+1. **First Fit Decreasing** monta um plano válido em milissegundos.
+2. **Geração de colunas** cria padrões de corte úteis e calcula um limite inferior: nenhum
+   plano usa menos barras que isso.
+3. **CP-SAT** escolhe quantas barras cortar com cada padrão.
+4. Se o plano não alcança o limite e a instância é pequena, o solver **enumera todos os padrões**.
+
+O processo para assim que o plano alcança o limite inferior.
+
+### Modelo matemático
+
+Um padrão *p* corta *aᵢₚ* unidades do item *i* de uma barra de comprimento *L*. A variável *zₚ*
+é o número de barras cortadas com o padrão *p*.
 
 ```
-Minimizar   Z = Σⱼ yⱼ
+Minimizar   Σₚ zₚ
+Sujeito a   Σₚ aᵢₚ · zₚ ≥ dᵢ     para todo item i
+            zₚ inteiro ≥ 0
 
-Sujeito a:
-  Σⱼ xᵢⱼ ≥ dᵢ,        ∀i  — demanda atendida
-  Σᵢ lᵢ·xᵢⱼ ≤ L·yⱼ,   ∀j  — capacidade da barra respeitada
-  yⱼ ∈ {0,1},          ∀j
-  xᵢⱼ ∈ ℤ≥₀,           ∀i,j
+Padrão válido:  Σᵢ lᵢ · aᵢₚ ≤ L
 ```
 
----
+A [ADR-0005](docs/architecture/adr/0005-geracao-de-colunas.md) explica a troca de método.
 
-## 🚀 Instalação e execução local
+## Como executar
 
-### Pré-requisitos
-
-- Python 3.11 ou 3.12
-- Git
-
-### 1. Clone o repositório
+Requisito: Python 3.12.
 
 ```bash
-git clone https://github.com/<seu-usuario>/OptimizationAAService.git
+git clone https://github.com/arturgarcia13/OptimizationAAService.git
 cd OptimizationAAService
-```
-
-### 2. Crie e ative o ambiente virtual
-
-```bash
-# Windows
 python -m venv .venv
-.venv\Scripts\activate
-
-# Linux / macOS
-python -m venv .venv
-source .venv/bin/activate
-```
-
-### 3. Instale as dependências
-
-```bash
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-```
-
-### 4. Configure as variáveis de ambiente
-
-```bash
-cp .env.example .env
-```
-
-Edite o arquivo `.env` e defina sua `API_KEY`:
-
-```env
-API_KEY=sua-chave-secreta-aqui
-```
-
-> Gere uma chave segura com:
-> ```bash
-> python -c "import secrets; print(secrets.token_urlsafe(32))"
-> ```
-
-### 5. Execute a API
-
-```bash
+cp .env.example .env             # defina API_KEY no arquivo .env
 uvicorn src.api:app --reload
 ```
 
-A API estará disponível em `http://localhost:8000`.
-Documentação interativa: `http://localhost:8000/docs`.
+A documentação interativa fica em `http://localhost:8000/docs`.
 
----
+## Como usar
 
-## 🔐 Autenticação
-
-Todos os endpoints de otimização exigem o cabeçalho `X-API-Key`:
-
-```http
-POST /otimizar HTTP/1.1
-Content-Type: application/json
-X-API-Key: sua-chave-aqui
-```
-
-Requisições sem chave ou com chave inválida retornam **403 Forbidden**.
-
----
-
-## 📋 Endpoints
-
-### `GET /health`
-
-Verifica se a API está operacional. **Não requer autenticação.**
-
-```bash
-curl http://localhost:8000/health
-```
-
-Resposta:
-```json
-{"status": "ok"}
-```
-
----
-
-### `POST /otimizar`
-
-Resolve o Problema de Corte Unidimensional. **Requer autenticação.**
-
-**Exemplo de requisição:**
 ```bash
 curl -X POST http://localhost:8000/otimizar \
   -H "Content-Type: application/json" \
@@ -167,135 +109,86 @@ curl -X POST http://localhost:8000/otimizar \
   }'
 ```
 
-**Resposta (200 OK):**
+Resposta (só a primeira das quatro barras aparece aqui):
+
 ```json
 {
   "status_solver": "OPTIMAL",
-  "tempo_execucao_segundos": 0.045,
+  "tempo_execucao_segundos": 0.01,
   "barras_utilizadas": 4,
+  "limite_inferior": 4,
   "desperdicio_total_mm": 3100,
   "plano_corte": [
     {
       "barra_id": 1,
-      "itens_cortados": [{"item_id": "item_A", "quantidade": 2}],
-      "comprimento_utilizado": 2300,
-      "sobra": 700
-    },
-    ...
+      "itens_cortados": [
+        {"item_id": "item_A", "quantidade": 2},
+        {"item_id": "item_C", "quantidade": 1}
+      ],
+      "comprimento_utilizado": 2750,
+      "sobra": 250
+    }
   ]
 }
 ```
 
-**Parâmetros de entrada:**
+| Rota | Chave | Função |
+|---|---|---|
+| `GET /health` | não | Informa se a API está no ar |
+| `POST /otimizar` | sim | Calcula o plano de corte |
 
-| Campo               | Tipo          | Obrigatório | Descrição                                           |
-|---------------------|---------------|-------------|-----------------------------------------------------|
-| `comprimento_padrao`| `int > 0`     | ✅           | Comprimento útil da barra em mm                     |
-| `itens`             | `List[Item]`  | ✅           | Lista de itens de demanda (mín. 1 item)             |
-| `itens[].id`        | `str`         | ✅           | Identificador único do item                         |
-| `itens[].comprimento`| `int > 0`   | ✅           | Comprimento do item em mm (deve ser ≤ barra padrão) |
-| `itens[].quantidade`| `int > 0`     | ✅           | Quantidade demandada do item                        |
-| `time_limit`        | `int [1,120]` | ❌           | Limite de tempo do solver em segundos (padrão: 60)  |
+| Campo de entrada | Regra |
+|---|---|
+| `comprimento_padrao` | Inteiro de 1 a 1.000.000 mm |
+| `itens` | De 1 a 100 itens, com `id` único |
+| `itens[].comprimento` | Inteiro maior que 0, até o comprimento da barra |
+| `itens[].quantidade` | Inteiro maior que 0. A soma de todos vai até 5.000 |
+| `time_limit` | Opcional, de 1 a 120 s. O padrão é 60 s |
 
-**Campos da resposta:**
+| Código | Significado |
+|---|---|
+| 200 | `OPTIMAL`: ótimo provado. `FEASIBLE`: plano válido, sem prova |
+| 403 | Chave ausente ou inválida |
+| 422 | Entrada inválida. O corpo indica o campo |
+| 500 | Erro interno, sem detalhes técnicos na resposta |
 
-| Campo                    | Tipo            | Descrição                                        |
-|--------------------------|-----------------|--------------------------------------------------|
-| `status_solver`          | `str`           | `OPTIMAL`, `FEASIBLE` ou `INFEASIBLE`            |
-| `tempo_execucao_segundos`| `float`         | Tempo real gasto pelo solver                     |
-| `barras_utilizadas`      | `int`           | Número de barras padrão no plano de corte        |
-| `desperdicio_total_mm`   | `int`           | Soma das sobras de todas as barras               |
-| `plano_corte`            | `List[Barra]`   | Detalhamento por barra                           |
-
-**Códigos de resposta:**
-
-| Código | Significado                                          |
-|--------|------------------------------------------------------|
-| 200    | Otimização concluída com sucesso                     |
-| 403    | API Key ausente ou inválida                          |
-| 422    | Parâmetros de entrada inválidos (detalhe no corpo)   |
-| 500    | Erro interno do servidor                             |
-
----
-
-## 🧪 Executar os testes
+## Testes
 
 ```bash
-# Todos os testes (mínimo 10 testes distintos)
-pytest
-
-# Com relatório de cobertura
-pytest --cov=src --cov-report=term-missing
-
-# Apenas testes unitários do solver
-pytest tests/test_solver.py -v
-
-# Apenas testes de integração da API
-pytest tests/test_api.py -v
+API_KEY=test-api-key-segura-12345 python -m pytest --cov=src
 ```
 
-> **Nota:** antes de rodar os testes, certifique-se de que o `.env` existe com
-> `API_KEY=test-api-key-segura-12345` (o `test_api.py` usa esse valor padrão via `os.environ.setdefault`).
+Um dos testes sorteia 40 instâncias pequenas e compara o resultado com um modelo exato
+independente. A CI roda lint, testes e cobertura mínima de 80% em cada pull request.
 
----
-
-## 📁 Estrutura do projeto
+## Estrutura
 
 ```
-OptimizationAAService/
-├── src/
-│   ├── api.py          # Configuração FastAPI e endpoints
-│   ├── schemas.py      # Validadores Pydantic de entrada e saída
-│   ├── auth.py         # Controle de acesso (API Key)
-│   ├── solver.py       # Modelagem matemática (OR-Tools / Kantorovich)
-│   └── config.py       # Configurações e variáveis de ambiente
-├── tests/
-│   ├── test_solver.py  # Testes unitários do modelo matemático (≥10)
-│   └── test_api.py     # Testes de integração das rotas (≥10)
-├── specs/
-│   └── 0001-api-otimizacao/  # Esteira SDD: spec, tasks, product, domain
-├── docs/architecture/adr/    # ADRs: decisões arquiteturais duráveis
-├── .env.example        # Template de variáveis de ambiente
-├── .gitignore          # .env bloqueado (segredos protegidos)
-├── requirements.txt    # Dependências Python
-├── pytest.ini          # Configuração do pytest
-├── render.yaml         # Configuração declarativa do deploy no Render
-└── api_requests.http   # Exemplos de requisições para teste manual
+src/
+  api.py          rotas FastAPI e tratamento de erros
+  auth.py         verificação da chave de API
+  config.py       variáveis de ambiente
+  schemas.py      validação de entrada e saída
+  solver.py       geração de colunas
+benchmarks/       comparação com a primeira versão
+tests/            testes do solver e da API
+docs/             decisões de arquitetura e documentação técnica
 ```
 
----
+## Deploy
 
-## 🌐 Deploy (Render)
+O `render.yaml` configura o serviço no Render. Defina `API_KEY` no painel do Render, em
+Environment. Cada push na `main` publica uma nova versão.
 
-1. Faça fork do repositório e conecte ao Render
-2. O Render detecta automaticamente o `render.yaml`
-3. Configure a variável `API_KEY` no painel:
-   **Dashboard → Service → Environment → Add Environment Variable**
-4. O deploy é automático a cada push na branch `main`
+## Limitações
 
----
+- Todas as barras têm o mesmo comprimento.
+- O modelo não considera a espessura da serra. Para incluí-la, some a espessura ao comprimento
+  de cada peça e ao comprimento da barra.
+- Em pedidos com milhares de peças, o tempo pode acabar antes da prova. Compare
+  `barras_utilizadas` com `limite_inferior` para saber a distância máxima até o ótimo.
 
-## 🛡️ Segurança
+## Origem
 
-- `API_KEY` armazenada apenas em variáveis de ambiente (nunca commitada)
-- `.env` bloqueado pelo `.gitignore`
-- Tracebacks internos ocultados em produção (AC-12)
-- Limites estritos no `time_limit` do solver (1–120s) evitam abuso de recursos
-
----
-
-## 📚 Tecnologias
-
-| Tecnologia          | Versão   | Uso                                    |
-|---------------------|----------|----------------------------------------|
-| Python              | 3.12     | Linguagem principal                    |
-| FastAPI             | 0.115    | Framework web REST                     |
-| Pydantic v2         | 2.10     | Validação de schemas                   |
-| Google OR-Tools     | 9.11     | Solver de otimização (CP-SAT)          |
-| uvicorn             | 0.32     | Servidor ASGI                          |
-| pytest              | 8.3      | Testes automatizados                   |
-| Render              | —        | Hospedagem (free tier)                 |
-
----
-
-*Laboratório de Otimização — Ciências de Dados — UFC 2026.1*
+O projeto começou na disciplina Laboratório de Otimização, do curso de Ciência de Dados da
+Universidade Federal do Ceará (2026.1). Licença [MIT](LICENSE).

@@ -10,7 +10,6 @@ import pytest
 from src.schemas import Item, OptimizationRequest
 from src.solver import resolver_corte
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------

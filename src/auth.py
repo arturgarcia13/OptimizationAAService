@@ -6,6 +6,8 @@ o valor em settings.api_key (variável de ambiente API_KEY).
 
 """
 
+import secrets
+
 from fastapi import HTTPException, Security, status
 from fastapi.security.api_key import APIKeyHeader
 
@@ -34,7 +36,8 @@ async def verify_api_key(api_key: str | None = Security(api_key_header)) -> str:
             detail="Acesso negado: cabeçalho X-API-Key ausente.",
         )
 
-    if api_key != settings.api_key:
+    # compare_digest leva o mesmo tempo com qualquer chave: não dá pistas por tempo.
+    if not secrets.compare_digest(api_key.encode(), settings.api_key.encode()):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Acesso negado: API Key inválida.",
